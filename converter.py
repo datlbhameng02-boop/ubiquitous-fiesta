@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from io import BytesIO
+from io import BytesIO, StringIO
 import zipfile
 
 import cv2
@@ -430,9 +430,12 @@ def convert_page(page, page_index, settings):
             },
         )
 
-    buffer = BytesIO()
-    drawing.write(buffer)
-    return buffer.getvalue(), {
+        from io import StringIO
+
+        text_buffer = StringIO()
+        drawing.write(text_buffer)
+        return text_buffer.getvalue().encode("utf-8"), {
+
         "page": page_index + 1,
         "skew": skew,
         "ocr_text_count": len(candidates),
