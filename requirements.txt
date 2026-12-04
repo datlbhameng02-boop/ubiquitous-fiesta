@@ -1,0 +1,6 @@
+streamlit
+PyMuPDF
+opencv-python-headless
+scikit-image
+ezdxf
+pytesseract
