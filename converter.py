@@ -38,6 +38,9 @@ class Settings:
     same_text_overlap: float = 0.40
     different_text_overlap: float = 0.80
     normalized_text_height_mm: float = 1.0
+    ocr_provider: str = "Tesseract"
+    google_credentials: object = None
+
 
 
 def rotate_bound(image, angle_degrees):
@@ -142,6 +145,99 @@ def box_overlap_ratio(a, b):
     area_a = max(1, a["width"] * a["height"])
     area_b = max(1, b["width"] * b["height"])
     return intersection / min(area_a, area_b)
+def deduplicate_candidates(candidates, settings):
+    candidates.sort(key=lambda item: item["confidence"], reverse=True)
+    deduplicated = []
+
+    for candidate in candidates:
+        duplicate = False
+        for kept in deduplicated:
+            overlap = box_overlap_ratio(candidate, kept)
+            same_text = candidate["text"].casefold() == kept["text"].casefold()
+
+            if (
+                (same_text and overlap >= settings.same_text_overlap)
+                or overlap >= settings.different_text_overlap
+            ):
+                duplicate = True
+                break
+
+        if not duplicate:
+            deduplicated.append(candidate)
+
+    return deduplicated
+
+
+def detect_text_google(gray, settings):
+    scale = settings.ocr_scale
+    ocr_image = cv2.resize(
+        gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC
+    )
+    base_height, base_width = ocr_image.shape
+
+    ok, encoded = cv2.imencode(".png", ocr_image)
+    if not ok:
+        raise RuntimeError("Could not encode the page image for Google Vision.")
+
+    image = vision.Image(content=encoded.tobytes())
+    if settings.google_credentials is None:
+        client = vision.ImageAnnotatorClient()
+    else:
+        client = vision.ImageAnnotatorClient(
+            credentials=settings.google_credentials
+        )
+
+    response = client.document_text_detection(image=image)
+    if response.error.message:
+        raise RuntimeError(f"Google Vision OCR failed: {response.error.message}")
+
+    candidates = []
+
+    for page in response.full_text_annotation.pages:
+        for block in page.blocks:
+            for paragraph in block.paragraphs:
+                for word in paragraph.words:
+                    text = "".join(symbol.text for symbol in word.symbols).strip()
+                    if not text or not any(ch.isalnum() for ch in text):
+                        continue
+
+                    confidence = float(word.confidence) * 100.0
+                    if confidence < settings.min_ocr_confidence:
+                        continue
+
+                    vertices = list(word.bounding_box.vertices)
+                    if len(vertices) < 4:
+                        continue
+
+                    xs = [vertex.x for vertex in vertices]
+                    ys = [vertex.y for vertex in vertices]
+                    left, top = min(xs), min(ys)
+                    width = max(xs) - left
+                    height = max(ys) - top
+
+                    # Convert the word's top edge into a DXF rotation.
+                    edge_angle = np.degrees(np.arctan2(
+                        vertices[1].y - vertices[0].y,
+                        vertices[1].x - vertices[0].x,
+                    ))
+                    page_angle = (-edge_angle) % 360
+                    rotation = int(round(page_angle / 90.0) * 90) % 360
+
+                    # Vertex 3 is the lower-left/baseline end in the
+                    # word's local orientation.
+                    candidates.append({
+                        "text": text,
+                        "confidence": confidence,
+                        "left": left,
+                        "top": top,
+                        "width": width,
+                        "height": height,
+                        "rotation": rotation,
+                        "baseline_x": float(vertices[3].x),
+                        "baseline_y": float(vertices[3].y),
+                    })
+
+    return deduplicate_candidates(candidates, settings), base_width, base_height
 
 
 
@@ -184,6 +280,8 @@ def retry_2_or_n(image, left, top, width, height, padding=6):
 
 
 def detect_text(gray, settings):
+    if settings.ocr_provider.lower() in {"google", "google vision"}:
+        return detect_text_google(gray, settings)
     scale = settings.ocr_scale
     ocr_base = cv2.resize(
         gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC
@@ -298,13 +396,15 @@ def detect_text(gray, settings):
                 break
         if not duplicate:
             deduplicated.append(candidate)
+    deduplicated = deduplicate_candidates(candidates, settings)
+
     print("Final OCR:", [
-    (item["text"], round(item["confidence"], 1))
-    for item in deduplicated
+        (item["text"], round(item["confidence"], 1))
+        for item in deduplicated
     ])
-    return deduplicated, base_width, base_height
 
     return deduplicated, base_width, base_height
+
 
 
 def create_text_mask(gray, candidates, base_width, base_height, settings):
@@ -505,29 +605,39 @@ def convert_page(page, page_index, settings):
         ]
         modelspace.add_lwpolyline(cad_points, dxfattribs={"layer": "TRACE"})
 
+    # Add OCR text entities to the DXF.
     for item in candidates:
-        left = item["left"] / settings.ocr_scale
-        top = item["top"] / settings.ocr_scale
-        x_mm = left * mm_per_pixel
-        y_mm = (page_height - top) * mm_per_pixel
-        
-        text_rotation = item["rotation"]
+        text_rotation = int(item.get("rotation", 0)) % 360
         layer = (
             "OCR_TEXT_90"
             if text_rotation in (90, 270)
             else "OCR_TEXT"
         )
-        
+
+        if "baseline_x" in item:
+            # Google Vision supplies the text baseline in scaled-image pixels.
+            x_mm = (
+                item["baseline_x"] / settings.ocr_scale
+            ) * mm_per_pixel
+            y_mm = (
+                page_height - item["baseline_y"] / settings.ocr_scale
+            ) * mm_per_pixel
+        else:
+            # Tesseract uses the bounding-box top-left position.
+            left = item["left"] / settings.ocr_scale
+            top = item["top"] / settings.ocr_scale
+            x_mm = left * mm_per_pixel
+            y_mm = (
+                page_height - top
+            ) * mm_per_pixel - settings.normalized_text_height_mm
+
         modelspace.add_text(
             item["text"],
             dxfattribs={
                 "layer": layer,
                 "height": settings.normalized_text_height_mm,
                 "rotation": text_rotation,
-                "insert": (
-                    x_mm,
-                    y_mm - settings.normalized_text_height_mm,
-                ),
+                "insert": (x_mm, y_mm),
             },
         )
 
@@ -542,22 +652,16 @@ def convert_page(page, page_index, settings):
         for entity in ocr_entities[:20]
     )
 
-
-     
-
     text_buffer = StringIO()
     drawing.write(text_buffer)
     return text_buffer.getvalue().encode("utf-8"), {
-
         "page": page_index + 1,
         "skew": skew,
         "ocr_text_count": len(candidates),
         "dxf_text_entity_count": len(ocr_entities),
         "trace_path_count": len(paths),
         "ocr_debug": ocr_debug,
-        "trace_path_count": len(paths),
     }
-
 
 def convert_pdf(pdf_bytes, mode, page_index, settings, progress_callback=None):
     pdf = fitz.open(stream=pdf_bytes, filetype="pdf")
