@@ -434,23 +434,28 @@ def convert_page(page, page_index, settings):
         top = item["top"] / settings.ocr_scale
         x_mm = left * mm_per_pixel
         y_mm = (page_height - top) * mm_per_pixel
+
         modelspace.add_text(
             item["text"],
             dxfattribs={
                 "layer": "OCR_TEXT",
                 "height": settings.normalized_text_height_mm,
-                "insert": (x_mm, y_mm - settings.normalized_text_height_mm),
+                "insert": (
+                    x_mm,
+                    y_mm - settings.normalized_text_height_mm,
+                ),
             },
         )
-   
-        ocr_entities = [
-            entity for entity in modelspace
-            if entity.dxftype() == "TEXT" and entity.dxf.layer == "OCR_TEXT"
-        ]
-        ocr_debug = "\n".join(
-            f"{entity.dxf.text!r} at {tuple(entity.dxf.insert)}"
-            for entity in ocr_entities[:20]
-        )
+
+    ocr_entities = [
+        entity for entity in modelspace
+        if entity.dxftype() == "TEXT" and entity.dxf.layer == "OCR_TEXT"
+    ]
+    ocr_debug = "\n".join(
+        f"{entity.dxf.text!r} at {tuple(entity.dxf.insert)}"
+        for entity in ocr_entities[:20]
+    )
+
 
         from io import StringIO
 
