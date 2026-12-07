@@ -176,6 +176,8 @@ def detect_text(gray, settings):
 
                 try:
                     confidence = float(data["conf"][i])
+                    print(f"OCR candidate: {raw_text!r}, confidence={confidence}")
+
                 except (ValueError, TypeError):
                     continue
                 if confidence < settings.min_ocr_confidence:
