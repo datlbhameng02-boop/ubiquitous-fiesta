@@ -328,8 +328,8 @@ def detect_text(gray, settings):
                 if confidence < settings.min_ocr_confidence:
                     continue
 
-                left, top, width, height = map_box_to_original(
-                                    view_left = int(data["left"][i])
+                
+                view_left = int(data["left"][i])
                 view_top = int(data["top"][i])
                 view_width = int(data["width"][i])
                 view_height = int(data["height"][i])
