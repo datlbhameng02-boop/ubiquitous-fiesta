@@ -40,7 +40,9 @@ with st.sidebar:
     max_snap_deviation = st.slider(
         "Maximum angle snap deviation", 0.0, 20.0, 10.0, 0.5
     )
-
+    ocr_provider = st.selectbox(
+        "OCR engine",
+        ["Tesseract", "Google Vision"],
     st.header("OCR preprocessing")
     ocr_scale = st.slider("OCR scale", 1, 5, 3)
     median_kernel = st.selectbox("OCR median blur kernel", [0, 3, 5, 7], index=1)
@@ -87,6 +89,7 @@ if uploaded_file is not None:
         same_text_overlap=same_overlap,
         different_text_overlap=different_overlap,
         normalized_text_height_mm=text_height,
+        ocr_provider=ocr_provider,
     )
 
     if st.button("Convert PDF", type="primary"):
