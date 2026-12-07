@@ -105,9 +105,9 @@ if ocr_provider == "Google Vision":
         )
     )
 
-    if st.button("Convert PDF", type="primary"):
-        progress = st.progress(0)
-        status = st.empty()
+if st.button("Convert PDF", type="primary"):
+    progress = st.progress(0)
+    status = st.empty()
 
         try:
             with st.spinner("Rendering, detecting text, and tracing linework…"):
