@@ -169,17 +169,53 @@ def deduplicate_candidates(candidates, settings):
 
 
 def detect_text_google(gray, settings):
-    scale = settings.ocr_scale
-    ocr_image = cv2.resize(
-        gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC
+    source_height, source_width = gray.shape
+
+    # Don't upscale for Google. Keep below its 75-million-pixel OCR limit.
+    max_pixels = 70_000_000
+    google_scale = min(
+        1.0,
+        np.sqrt(max_pixels / float(source_width * source_height)),
     )
-    base_height, base_width = ocr_image.shape
 
-    ok, encoded = cv2.imencode(".png", ocr_image)
-    if not ok:
-        raise RuntimeError("Could not encode the page image for Google Vision.")
+    # Keep the encoded image below a conservative size for the API request.
+    while True:
+        google_width = max(1, int(round(source_width * google_scale)))
+        google_height = max(1, int(round(source_height * google_scale)))
 
-    image = vision.Image(content=encoded.tobytes())
+        ocr_image = cv2.resize(
+            gray,
+            (google_width, google_height),
+            interpolation=cv2.INTER_AREA,
+        )
+
+        ok, encoded = cv2.imencode(".png", ocr_image)
+        if not ok:
+            raise RuntimeError("Could not encode the page image for Google Vision.")
+
+        image_bytes = encoded.tobytes()
+        if len(image_bytes) <= 7 * 1024 * 1024:
+            break
+
+        google_scale *= 0.8
+        if google_scale < 0.25:
+            raise ValueError(
+                "The page image is too large for Google Vision. "
+                "Try a lower DPI setting."
+            )
+
+    # Convert Google's image coordinates into the scaled coordinates
+    # expected by create_text_mask() and the DXF code.
+    actual_scale_x = google_width / source_width
+    actual_scale_y = google_height / source_height
+    coord_factor_x = settings.ocr_scale / actual_scale_x
+    coord_factor_y = settings.ocr_scale / actual_scale_y
+
+    base_width = source_width * settings.ocr_scale
+    base_height = source_height * settings.ocr_scale
+
+    image = vision.Image(content=image_bytes)
+
     if settings.google_credentials is None:
         client = vision.ImageAnnotatorClient()
     else:
@@ -189,7 +225,9 @@ def detect_text_google(gray, settings):
 
     response = client.document_text_detection(image=image)
     if response.error.message:
-        raise RuntimeError(f"Google Vision OCR failed: {response.error.message}")
+        raise RuntimeError(
+            f"Google Vision OCR failed: {response.error.message}"
+        )
 
     candidates = []
 
@@ -211,11 +249,12 @@ def detect_text_google(gray, settings):
 
                     xs = [vertex.x for vertex in vertices]
                     ys = [vertex.y for vertex in vertices]
-                    left, top = min(xs), min(ys)
-                    width = max(xs) - left
-                    height = max(ys) - top
 
-                    # Convert the word's top edge into a DXF rotation.
+                    left = min(xs) * coord_factor_x
+                    top = min(ys) * coord_factor_y
+                    width = (max(xs) - min(xs)) * coord_factor_x
+                    height = (max(ys) - min(ys)) * coord_factor_y
+
                     edge_angle = np.degrees(np.arctan2(
                         vertices[1].y - vertices[0].y,
                         vertices[1].x - vertices[0].x,
@@ -223,8 +262,6 @@ def detect_text_google(gray, settings):
                     page_angle = (-edge_angle) % 360
                     rotation = int(round(page_angle / 90.0) * 90) % 360
 
-                    # Vertex 3 is the lower-left/baseline end in the
-                    # word's local orientation.
                     candidates.append({
                         "text": text,
                         "confidence": confidence,
@@ -233,12 +270,11 @@ def detect_text_google(gray, settings):
                         "width": width,
                         "height": height,
                         "rotation": rotation,
-                        "baseline_x": float(vertices[3].x),
-                        "baseline_y": float(vertices[3].y),
+                        "baseline_x": vertices[3].x * coord_factor_x,
+                        "baseline_y": vertices[3].y * coord_factor_y,
                     })
 
     return deduplicate_candidates(candidates, settings), base_width, base_height
-
 
 
 def retry_2_or_n(image, left, top, width, height, padding=6):
