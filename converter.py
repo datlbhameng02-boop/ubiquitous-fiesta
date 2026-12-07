@@ -459,9 +459,9 @@ def convert_page(page, page_index, settings):
 
      
 
-        text_buffer = StringIO()
-        drawing.write(text_buffer)
-        return text_buffer.getvalue().encode("utf-8"), {
+    text_buffer = StringIO()
+    drawing.write(text_buffer)
+    return text_buffer.getvalue().encode("utf-8"), {
 
         "page": page_index + 1,
         "skew": skew,
