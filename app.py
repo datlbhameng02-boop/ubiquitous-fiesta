@@ -16,7 +16,9 @@ st.image("logo.png", width=500)
 st.write(
     "Convert scanned electrical schematic PDFs into editable DXF drawings."
 )
-
+st.caption(
+    "Upload a raster PDF, configure the conversion settings, and download a DXF file ready for further editing."
+)
 
 uploaded_file = st.file_uploader("Choose a PDF", type=["pdf"])
 
