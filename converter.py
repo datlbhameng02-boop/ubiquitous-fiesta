@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 from io import BytesIO, StringIO
+from google.cloud import vision
+
 import zipfile
 
 import cv2
