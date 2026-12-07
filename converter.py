@@ -461,6 +461,7 @@ def convert_page(page, page_index, settings):
         "page": page_index + 1,
         "skew": skew,
         "ocr_text_count": len(candidates),
+        "dxf_text_entity_count": len(ocr_entities),
         "trace_path_count": len(paths),
         "ocr_debug": ocr_debug,
         "trace_path_count": len(paths),
