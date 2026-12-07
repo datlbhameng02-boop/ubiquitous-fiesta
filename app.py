@@ -43,6 +43,7 @@ with st.sidebar:
     ocr_provider = st.selectbox(
         "OCR engine",
         ["Tesseract", "Google Vision"],
+    )
     st.header("OCR preprocessing")
     ocr_scale = st.slider("OCR scale", 1, 5, 3)
     median_kernel = st.selectbox("OCR median blur kernel", [0, 3, 5, 7], index=1)
