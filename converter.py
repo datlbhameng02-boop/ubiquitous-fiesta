@@ -442,6 +442,15 @@ def convert_page(page, page_index, settings):
                 "insert": (x_mm, y_mm - settings.normalized_text_height_mm),
             },
         )
+   
+        ocr_entities = [
+            entity for entity in modelspace
+            if entity.dxftype() == "TEXT" and entity.dxf.layer == "OCR_TEXT"
+        ]
+        ocr_debug = "\n".join(
+            f"{entity.dxf.text!r} at {tuple(entity.dxf.insert)}"
+            for entity in ocr_entities[:20]
+        )
 
         from io import StringIO
 
