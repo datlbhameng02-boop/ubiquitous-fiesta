@@ -168,6 +168,12 @@ def detect_text(gray, settings):
                 config=f"--oem 1 --psm {psm}",
                 output_type=pytesseract.Output.DICT,
             )
+            raw_hits = [
+                (text.strip(), confidence)
+                for text, confidence in zip(data["text"], data["conf"])
+                if text.strip()
+            ]
+            print(f"OCR pass rotation={view_rotation}, psm={psm}: {raw_hits[:20]}")
 
             for i, raw_text in enumerate(data["text"]):
                 text = raw_text.strip()
@@ -217,6 +223,11 @@ def detect_text(gray, settings):
                 break
         if not duplicate:
             deduplicated.append(candidate)
+    print("Final OCR:", [
+    (item["text"], round(item["confidence"], 1))
+    for item in deduplicated
+    ])
+    return deduplicated, base_width, base_height
 
     return deduplicated, base_width, base_height
 
