@@ -94,49 +94,49 @@ if uploaded_file is not None:
         normalized_text_height_mm=text_height,
         ocr_provider=ocr_provider,
     )
-if ocr_provider == "Google Vision":
-    if "google_service_account" not in st.secrets:
-        st.error("Google Vision is selected, but its credentials are not configured.")
-        st.stop()
-
-    settings.google_credentials = (
-        service_account.Credentials.from_service_account_info(
-            dict(st.secrets["google_service_account"])
-        )
-    )
-
-if st.button("Convert PDF", type="primary"):
-    progress = st.progress(0)
-    status = st.empty()
-
-    try:
-        with st.spinner("Rendering, detecting text, and tracing linework…"):
-            output_bytes, output_name, page_stats = convert_pdf(
-                uploaded_file.getvalue(),
-                mode=mode,
-                page_index=int(page_index) - 1,
-                settings=settings,
-                progress_callback=progress.progress,
-            )
-
-        status.success("Conversion complete.")
-        st.download_button(
-            "Download DXF" if mode == "single" else "Download ZIP",
-            data=output_bytes,
-            file_name=output_name,
-            mime="application/dxf" if mode == "single" else "application/zip",
-        )
-        st.write("Page processing summary:")
-        st.dataframe(page_stats, width="stretch")
-
-        for page in page_stats:
-            st.write(
-                "DXF TEXT entities created:",
-                page.get("dxf_text_entity_count", "not included in page stats"),
-            )
-            st.code(page.get("ocr_debug") or "No OCR debug data")
-
-    except pytesseract.TesseractNotFoundError:
-        st.error("Tesseract OCR is not installed or could not be found.")
-    except Exception as exc:
-        st.error(f"Conversion failed: {exc}")
+                if ocr_provider == "Google Vision":
+                    if "google_service_account" not in st.secrets:
+                        st.error("Google Vision is selected, but its credentials are not configured.")
+                        st.stop()
+                
+                    settings.google_credentials = (
+                        service_account.Credentials.from_service_account_info(
+                            dict(st.secrets["google_service_account"])
+                        )
+                    )
+                
+                if st.button("Convert PDF", type="primary"):
+                    progress = st.progress(0)
+                    status = st.empty()
+                
+                    try:
+                        with st.spinner("Rendering, detecting text, and tracing linework…"):
+                            output_bytes, output_name, page_stats = convert_pdf(
+                                uploaded_file.getvalue(),
+                                mode=mode,
+                                page_index=int(page_index) - 1,
+                                settings=settings,
+                                progress_callback=progress.progress,
+                            )
+                
+                        status.success("Conversion complete.")
+                        st.download_button(
+                            "Download DXF" if mode == "single" else "Download ZIP",
+                            data=output_bytes,
+                            file_name=output_name,
+                            mime="application/dxf" if mode == "single" else "application/zip",
+                        )
+                        st.write("Page processing summary:")
+                        st.dataframe(page_stats, width="stretch")
+                
+                        for page in page_stats:
+                            st.write(
+                                "DXF TEXT entities created:",
+                                page.get("dxf_text_entity_count", "not included in page stats"),
+                            )
+                            st.code(page.get("ocr_debug") or "No OCR debug data")
+                
+                    except pytesseract.TesseractNotFoundError:
+                        st.error("Tesseract OCR is not installed or could not be found.")
+                    except Exception as exc:
+                        st.error(f"Conversion failed: {exc}")
