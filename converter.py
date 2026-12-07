@@ -457,7 +457,7 @@ def convert_page(page, page_index, settings):
     )
 
 
-        from io import StringIO
+     
 
         text_buffer = StringIO()
         drawing.write(text_buffer)
