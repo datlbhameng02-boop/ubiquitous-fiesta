@@ -5,11 +5,12 @@ from converter import Settings, convert_pdf
 from google.oauth2 import service_account
 
 
-st.set_page_config(page_title="Scanned PDF to DXF", page_icon="📐")
-st.title("Scanned electrical diagram PDF → DXF")
+st.title("Raster2CAD Electrical")
+
+st.subheader("Scanned Electrical Schematics to AutoCAD DXF")
+
 st.write(
-    "Upload a scanned PDF, adjust the processing options, "
-    "and download editable DXF output."
+    "Automatically detect wires, symbols, and drawing geometry from scanned electrical diagrams and export them as editable DXF files."
 )
 
 uploaded_file = st.file_uploader("Choose a PDF", type=["pdf"])
