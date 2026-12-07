@@ -142,6 +142,45 @@ def box_overlap_ratio(a, b):
     return intersection / min(area_a, area_b)
 
 
+
+def retry_2_or_n(image, left, top, width, height, padding=6):
+    image_height, image_width = image.shape[:2]
+
+    x0 = max(0, left - padding)
+    y0 = max(0, top - padding)
+    x1 = min(image_width, left + width + padding)
+    y1 = min(image_height, top + height + padding)
+
+    crop = image[y0:y1, x0:x1]
+    if crop.size == 0:
+        return "", -1.0
+
+    crop = cv2.copyMakeBorder(
+        crop, 8, 8, 8, 8,
+        cv2.BORDER_CONSTANT,
+        value=255,
+    )
+
+    data = pytesseract.image_to_data(
+        crop,
+        config="--oem 1 --psm 10 -c tessedit_char_whitelist=2N",
+        output_type=pytesseract.Output.DICT,
+    )
+
+    hits = []
+    for raw_text, raw_confidence in zip(data["text"], data["conf"]):
+        text = raw_text.strip().upper()
+        if text not in {"2", "N"}:
+            continue
+        try:
+            confidence = float(raw_confidence)
+        except (ValueError, TypeError):
+            continue
+        hits.append((text, confidence))
+
+    return max(hits, key=lambda hit: hit[1]) if hits else ("", -1.0)
+
+
 def detect_text(gray, settings):
     scale = settings.ocr_scale
     ocr_base = cv2.resize(
@@ -190,14 +229,44 @@ def detect_text(gray, settings):
                     continue
 
                 left, top, width, height = map_box_to_original(
-                    int(data["left"][i]),
-                    int(data["top"][i]),
-                    int(data["width"][i]),
-                    int(data["height"][i]),
+                                    view_left = int(data["left"][i])
+                view_top = int(data["top"][i])
+                view_width = int(data["width"][i])
+                view_height = int(data["height"][i])
+
+                retry_text = ""
+                retry_confidence = -1.0
+
+                if text.upper() in {"2", "N"}:
+                    retry_text, retry_confidence = retry_2_or_n(
+                        ocr_image,
+                        view_left,
+                        view_top,
+                        view_width,
+                        view_height,
+                        padding=max(6, settings.ocr_scale * 2),
+                    )
+
+                    # Change the reading only when the crop retry is
+                    # substantially more confident.
+                    if (
+                        retry_text in {"2", "N"}
+                        and retry_text != text.upper()
+                        and retry_confidence >= confidence + 10
+                    ):
+                        text = retry_text
+                        confidence = retry_confidence
+
+                left, top, width, height = map_box_to_original(
+                    view_left,
+                    view_top,
+                    view_width,
+                    view_height,
                     view_rotation,
                     base_width,
                     base_height,
                 )
+
                 candidates.append({
                     "text": text,
                     "confidence": confidence,
@@ -206,7 +275,10 @@ def detect_text(gray, settings):
                     "width": width,
                     "height": height,
                     "rotation": (360 - view_rotation) % 360,
+                    "retry_text": retry_text,
+                    "retry_confidence": retry_confidence,
                 })
+
 
     candidates.sort(key=lambda item: item["confidence"], reverse=True)
     deduplicated = []
