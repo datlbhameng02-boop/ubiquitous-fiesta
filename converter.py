@@ -205,6 +205,7 @@ def detect_text(gray, settings):
                     "top": top,
                     "width": width,
                     "height": height,
+                    "rotation": (360 - view_rotation) % 360,
                 })
 
     candidates.sort(key=lambda item: item["confidence"], reverse=True)
@@ -400,6 +401,7 @@ def convert_page(page, page_index, settings):
     drawing.header["$INSUNITS"] = 4
     drawing.layers.new("TRACE", dxfattribs={"color": 7})
     drawing.layers.new("OCR_TEXT", dxfattribs={"color": 3})
+    drawing.layers.new("OCR_TEXT_90", dxfattribs={"color": 5})
     modelspace = drawing.modelspace()
 
     mm_per_pixel = 25.4 / settings.dpi
@@ -434,12 +436,20 @@ def convert_page(page, page_index, settings):
         top = item["top"] / settings.ocr_scale
         x_mm = left * mm_per_pixel
         y_mm = (page_height - top) * mm_per_pixel
-
+        
+        text_rotation = item["rotation"]
+        layer = (
+            "OCR_TEXT_90"
+            if text_rotation in (90, 270)
+            else "OCR_TEXT"
+        )
+        
         modelspace.add_text(
             item["text"],
             dxfattribs={
-                "layer": "OCR_TEXT",
+                "layer": layer,
                 "height": settings.normalized_text_height_mm,
+                "rotation": text_rotation,
                 "insert": (
                     x_mm,
                     y_mm - settings.normalized_text_height_mm,
@@ -449,8 +459,10 @@ def convert_page(page, page_index, settings):
 
     ocr_entities = [
         entity for entity in modelspace
-        if entity.dxftype() == "TEXT" and entity.dxf.layer == "OCR_TEXT"
+        if entity.dxftype() == "TEXT"
+        and entity.dxf.layer in ("OCR_TEXT", "OCR_TEXT_90")
     ]
+
     ocr_debug = "\n".join(
         f"{entity.dxf.text!r} at {tuple(entity.dxf.insert)}"
         for entity in ocr_entities[:20]
