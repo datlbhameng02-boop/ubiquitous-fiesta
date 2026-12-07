@@ -11,16 +11,12 @@ st.set_page_config(
     layout="wide"
 )
 
-col1, col2 = st.columns([1, 5])
+st.image("logo.png", width=500)
 
-with col1:
-    st.image("logo.png", width=120)
+st.write(
+    "Convert scanned electrical schematic PDFs into editable DXF drawings."
+)
 
-with col2:
-    st.title("Raster2CAD Electrical")
-    st.write(
-        "Convert scanned electrical schematic PDFs into editable DXF drawings."
-    )
 
 uploaded_file = st.file_uploader("Choose a PDF", type=["pdf"])
 
