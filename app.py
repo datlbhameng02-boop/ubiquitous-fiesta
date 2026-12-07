@@ -111,13 +111,15 @@ if uploaded_file is not None:
                 mime="application/dxf" if mode == "single" else "application/zip",
             )
             st.write("Page processing summary:")
-            st.dataframe(page_stats, use_container_width=True)
+                       st.dataframe(page_stats, width="stretch")
+
             for page in page_stats:
-            st.write(
-                 "DXF TEXT entities created:",
-                page.get("dxf_text_entity_count", "not included in page stats"),
-            )
-            st.code(page.get("ocr_debug") or "No OCR debug data")
+                st.write(
+                    "DXF TEXT entities created:",
+                    page.get("dxf_text_entity_count", "not included in page stats"),
+                )
+                st.code(page.get("ocr_debug") or "No OCR debug data")
+
 
         except pytesseract.TesseractNotFoundError:
             st.error("Tesseract OCR is not installed or could not be found.")
