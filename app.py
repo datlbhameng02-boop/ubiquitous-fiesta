@@ -5,13 +5,22 @@ from converter import Settings, convert_pdf
 from google.oauth2 import service_account
 
 
-st.title("Raster2CAD Electrical")
-
-st.subheader("Scanned Electrical Schematics to AutoCAD DXF")
-
-st.write(
-    "Automatically detect wires, symbols, and drawing geometry from scanned electrical diagrams and export them as editable DXF files."
+st.set_page_config(
+    page_title="Raster2CAD Electrical",
+    page_icon="📐",
+    layout="wide"
 )
+
+col1, col2 = st.columns([1, 5])
+
+with col1:
+    st.image("logo.png", width=120)
+
+with col2:
+    st.title("Raster2CAD Electrical")
+    st.write(
+        "Convert scanned electrical schematic PDFs into editable DXF drawings."
+    )
 
 uploaded_file = st.file_uploader("Choose a PDF", type=["pdf"])
 
