@@ -2,6 +2,8 @@ import streamlit as st
 import pytesseract
 
 from converter import Settings, convert_pdf
+from google.oauth2 import service_account
+
 
 
 st.set_page_config(page_title="Scanned PDF to DXF", page_icon="📐")
@@ -91,6 +93,16 @@ if uploaded_file is not None:
         different_text_overlap=different_overlap,
         normalized_text_height_mm=text_height,
         ocr_provider=ocr_provider,
+    )
+if ocr_provider == "Google Vision":
+    if "google_service_account" not in st.secrets:
+        st.error("Google Vision is selected, but its credentials are not configured.")
+        st.stop()
+
+    settings.google_credentials = (
+        service_account.Credentials.from_service_account_info(
+            dict(st.secrets["google_service_account"])
+        )
     )
 
     if st.button("Convert PDF", type="primary"):
