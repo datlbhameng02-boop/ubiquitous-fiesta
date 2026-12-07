@@ -5,3 +5,4 @@ scikit-image
 ezdxf
 pytesseract
 numpy
+google-cloud-vision
